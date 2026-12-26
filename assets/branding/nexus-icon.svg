@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="nexus-icon-title">
+  <title id="nexus-icon-title">NEXUS — Linux Control Center</title>
+  <defs>
+    <!-- Restrained obsidian-slate architectural tile surface -->
+    <linearGradient id="tileBg" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#191E28" />
+      <stop offset="55%" stop-color="#11151C" />
+      <stop offset="100%" stop-color="#0B0E14" />
+    </linearGradient>
+
+    <!-- Subtle top-center studio ambient light -->
+    <radialGradient id="topSheen" cx="256" cy="40" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.14" />
+      <stop offset="60%" stop-color="#3B82F6" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#0B0E14" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Precision outer tile border gradient -->
+    <linearGradient id="tileBorder" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B4559" />
+      <stop offset="50%" stop-color="#232A38" />
+      <stop offset="100%" stop-color="#171C26" />
+    </linearGradient>
+
+    <!-- Cool titanium vertical pillars -->
+    <linearGradient id="pillarGrad" x1="256" y1="128" x2="256" y2="384" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="65%" stop-color="#E2E8F0" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+
+    <!-- Signature NEXUS Cobalt diagonal bridge -->
+    <linearGradient id="bridgeGrad" x1="144" y1="144" x2="368" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="48%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+
+    <!-- Subtle recessed separation shadow beneath diagonal bridge -->
+    <filter id="bridgeDepth" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#04060A" flood-opacity="0.65" />
+    </filter>
+
+    <clipPath id="tileClip">
+      <rect x="24" y="24" width="464" height="464" rx="108" ry="108" />
+    </clipPath>
+  </defs>
+
+  <!-- App Icon Tile -->
+  <g clip-path="url(#tileClip)">
+    <rect x="24" y="24" width="464" height="464" rx="108" ry="108" fill="url(#tileBg)" />
+    <rect x="24" y="24" width="464" height="464" rx="108" ry="108" fill="url(#topSheen)" />
+    <!-- Subtle inner hairline bevel -->
+    <rect x="26" y="26" width="460" height="460" rx="106" ry="106" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2" />
+  </g>
+  <rect x="24" y="24" width="464" height="464" rx="108" ry="108" fill="none" stroke="url(#tileBorder)" stroke-width="2.5" />
+
+  <!-- Subtle architectural cross-axis bus (connects secondary vertices beneath main N) -->
+  <line x1="156" y1="356" x2="356" y2="156" stroke="#253042" stroke-width="18" stroke-linecap="round" />
+
+  <!-- Left & Right Precision Pillars -->
+  <line x1="156" y1="356" x2="156" y2="156" stroke="url(#pillarGrad)" stroke-width="54" stroke-linecap="round" />
+  <line x1="356" y1="356" x2="356" y2="156" stroke="url(#pillarGrad)" stroke-width="54" stroke-linecap="round" />
+
+  <!-- Subtle machined end dimples on open pillar terminals -->
+  <circle cx="156" cy="356" r="8" fill="#1E293B" fill-opacity="0.55" />
+  <circle cx="356" cy="156" r="8" fill="#1E293B" fill-opacity="0.55" />
+
+  <!-- Primary NEXUS Cobalt Diagonal Bridge -->
+  <g filter="url(#bridgeDepth)">
+    <line x1="156" y1="156" x2="356" y2="356" stroke="url(#bridgeGrad)" stroke-width="54" stroke-linecap="round" />
+  </g>
+
+  <!-- Machined Convergence Pivot Nodes -->
+  <circle cx="156" cy="156" r="10.5" fill="#0F131B" />
+  <circle cx="156" cy="156" r="10.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" />
+  <circle cx="356" cy="356" r="10.5" fill="#0F131B" />
+  <circle cx="356" cy="356" r="10.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" />
+</svg>
