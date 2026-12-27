@@ -204,6 +204,7 @@ const SOURCE_LABELS: Record<SoftwareSource, string> = {
   flatpak: "Flatpak",
   snap: "Snap",
   appimage: "AppImage",
+  steam: "Steam",
   desktop: "Desktop",
   nix: "Nix",
   localBinary: "Manual",

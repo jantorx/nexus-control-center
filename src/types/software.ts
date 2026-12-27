@@ -11,6 +11,7 @@ export type SoftwareSource =
   | "flatpak"
   | "snap"
   | "appimage"
+  | "steam"
   | "desktop"
   | "nix"
   | "localBinary"

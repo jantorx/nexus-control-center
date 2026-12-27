@@ -317,6 +317,207 @@ pub fn parse_desktop_exec(exec_line: &str) -> Option<ParsedExecCommand> {
     Some((env_vars, program, args))
 }
 
+/// Parsed subset of a Steam `appmanifest_<APPID>.acf` file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SteamAppManifest {
+    pub size_on_disk: Option<u64>,
+    pub install_dir: Option<String>,
+}
+
+/// Extract a numeric Steam AppID from a `.desktop` `Exec=` line containing
+/// `steam://rungameid/<APPID>` or `steam://run/<APPID>`.
+pub fn extract_steam_app_id(exec_line: &str) -> Option<String> {
+    let (_, program, args) = parse_desktop_exec(exec_line)?;
+    extract_steam_app_id_from_tokens(std::iter::once(program.as_str()).chain(args.iter().map(|s| s.as_str())))
+}
+
+fn extract_steam_app_id_from_tokens<'a>(tokens: impl IntoIterator<Item = &'a str>) -> Option<String> {
+    const PREFIXES: [&str; 2] = ["steam://rungameid/", "steam://run/"];
+    for token in tokens {
+        let lower = token.to_ascii_lowercase();
+        for prefix in PREFIXES {
+            if let Some(pos) = lower.find(prefix) {
+                // Only match when the URI starts the token (or follows an assignment like `uri=steam://...`).
+                if pos > 0 && token.as_bytes()[pos - 1] != b'=' {
+                    continue;
+                }
+                let rest = &token[pos + prefix.len()..];
+                let digit_len = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
+                if digit_len == 0 {
+                    continue;
+                }
+                let tail = rest.as_bytes().get(digit_len).copied();
+                if matches!(tail, None | Some(b'/') | Some(b'?') | Some(b'#')) {
+                    return Some(rest[..digit_len].to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Parse Valve VDF/ACF quoted `"key" "value"` pairs on each line, ignoring `//` comments outside quotes.
+fn parse_vdf_key_values(content: &str) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for line in content.lines() {
+        let mut chars = line.chars().peekable();
+        let mut tokens: Vec<String> = Vec::new();
+
+        while let Some(&ch) = chars.peek() {
+            if ch.is_whitespace() {
+                chars.next();
+                continue;
+            }
+            if ch == '/' {
+                chars.next();
+                if chars.peek() == Some(&'/') {
+                    break;
+                }
+                continue;
+            }
+            if ch == '"' {
+                chars.next();
+                let mut val = String::new();
+                while let Some(c) = chars.next() {
+                    if c == '\\' {
+                        if let Some(next) = chars.next() {
+                            val.push(next);
+                        }
+                        continue;
+                    }
+                    if c == '"' {
+                        break;
+                    }
+                    val.push(c);
+                }
+                tokens.push(val);
+                if tokens.len() == 2 {
+                    break;
+                }
+                continue;
+            }
+            // Non-quoted brace/token; stop scanning this line if it doesn't start a quoted pair.
+            break;
+        }
+
+        if tokens.len() == 2 {
+            pairs.push((tokens[0].clone(), tokens[1].clone()));
+        }
+    }
+    pairs
+}
+
+/// Parse Steam library root paths (`"path" "<dir>"`) from `libraryfolders.vdf`.
+pub fn parse_steam_library_folders(vdf_content: &str) -> Vec<PathBuf> {
+    let mut libs = Vec::new();
+    for (key, value) in parse_vdf_key_values(vdf_content) {
+        if key.eq_ignore_ascii_case("path") && !value.trim().is_empty() {
+            libs.push(PathBuf::from(value.trim()));
+        }
+    }
+    libs
+}
+
+/// Parse `"SizeOnDisk"` (case-insensitive) and `"installdir"` from a Steam `appmanifest_<APPID>.acf`.
+pub fn parse_steam_app_manifest(acf_content: &str) -> SteamAppManifest {
+    let mut size_on_disk = None;
+    let mut install_dir = None;
+    for (key, value) in parse_vdf_key_values(acf_content) {
+        if key.eq_ignore_ascii_case("SizeOnDisk") {
+            size_on_disk = value.trim().parse::<u64>().ok();
+        } else if key.eq_ignore_ascii_case("installdir") {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                install_dir = Some(trimmed.to_string());
+            }
+        }
+    }
+    SteamAppManifest {
+        size_on_disk,
+        install_dir,
+    }
+}
+
+/// Candidate Steam root directories under a user's home directory.
+pub fn find_steam_roots(home: &Path) -> Vec<PathBuf> {
+    [
+        ".local/share/Steam",
+        ".steam/steam",
+        ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+    ]
+    .into_iter()
+    .map(|rel| home.join(rel))
+    .filter(|p| p.is_dir())
+    .collect()
+}
+
+/// Expand Steam roots into a deduplicated list of Steam library directories using `libraryfolders.vdf`.
+pub fn collect_steam_library_paths(roots: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    let mut push_unique = |path: PathBuf| {
+        if !path.is_dir() {
+            return;
+        }
+        let key = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+        if seen.insert(key) {
+            out.push(path);
+        }
+    };
+
+    for root in roots {
+        push_unique(root.clone());
+        for rel in ["steamapps/libraryfolders.vdf", "config/libraryfolders.vdf"] {
+            let vdf_path = root.join(rel);
+            if let Ok(content) = fs::read_to_string(&vdf_path) {
+                for lib in parse_steam_library_folders(&content) {
+                    push_unique(lib);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Resolve a Steam game's manifest and install path from already-discovered Steam library directories.
+pub fn resolve_steam_app_manifest(
+    libraries: &[PathBuf],
+    app_id: &str,
+) -> Option<(SteamAppManifest, PathBuf)> {
+    if app_id.is_empty() || !app_id.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let manifest_name = format!("appmanifest_{app_id}.acf");
+    for lib in libraries {
+        let steamapps = lib.join("steamapps");
+        let manifest_path = steamapps.join(&manifest_name);
+        let Ok(content) = fs::read_to_string(&manifest_path) else {
+            continue;
+        };
+        let manifest = parse_steam_app_manifest(&content);
+        let install_path = match manifest.install_dir {
+            Some(ref dir) => steamapps.join("common").join(dir),
+            None => steamapps,
+        };
+        return Some((manifest, install_path));
+    }
+    None
+}
+
+/// Resolve `(install_path, install_size_bytes)` for a Steam game; returns `(None, 0)` when manifest is missing.
+pub fn resolve_steam_game_metadata(
+    libraries: &[PathBuf],
+    app_id: &str,
+) -> (Option<String>, u64) {
+    match resolve_steam_app_manifest(libraries, app_id) {
+        Some((manifest, install_path)) => (
+            Some(install_path.to_string_lossy().into_owned()),
+            manifest.size_on_disk.unwrap_or(0),
+        ),
+        None => (None, 0),
+    }
+}
+
 /// Map Freedesktop `Categories=` list to typed `SoftwareCategory` values.
 pub fn map_desktop_categories(raw_cats: &[String]) -> Vec<SoftwareCategory> {
     let mut out = Vec::new();
@@ -427,10 +628,11 @@ fn source_priority(source: SoftwareSource) -> u8 {
         | SoftwareSource::Zypper => 0,
         SoftwareSource::Aur => 1,
         SoftwareSource::Flatpak => 2,
-        SoftwareSource::Snap => 3,
-        SoftwareSource::Appimage => 4,
-        SoftwareSource::Nix => 5,
-        SoftwareSource::Desktop | SoftwareSource::LocalBinary | SoftwareSource::Custom => 6,
+        SoftwareSource::Steam => 3,
+        SoftwareSource::Snap => 4,
+        SoftwareSource::Appimage => 5,
+        SoftwareSource::Nix => 6,
+        SoftwareSource::Desktop | SoftwareSource::LocalBinary | SoftwareSource::Custom => 7,
     }
 }
 
@@ -924,6 +1126,9 @@ fn scan_desktop_dirs(app_state: &AppState) -> (SoftwareLibrarySnapshot, LibraryI
     let flatpak_runtimes_list = list_flatpak_runtimes();
     let snap_list = list_snap_packages();
     let icon_index = build_icon_index();
+    let steam_libraries = dirs::home_dir()
+        .map(|home| collect_steam_library_paths(&find_steam_roots(&home)))
+        .unwrap_or_default();
 
     let flatpak_map: HashMap<String, FlatpakAppEntry> = flatpak_apps_list
         .into_iter()
@@ -987,24 +1192,35 @@ fn scan_desktop_dirs(app_state: &AppState) -> (SoftwareLibrarySnapshot, LibraryI
                 .and_then(|p| Path::new(p).file_name())
                 .and_then(|s| s.to_str())
                 .map(|s| s.to_string());
+            let steam_app_id = parsed_exec.as_ref().and_then(|(_, prog, args)| {
+                extract_steam_app_id_from_tokens(
+                    std::iter::once(prog.as_str()).chain(args.iter().map(|s| s.as_str())),
+                )
+            });
 
             let abs_desktop_str = path.to_string_lossy().into_owned();
             let file_mtime = fs::metadata(&path).map(|m| m.mtime()).ok();
 
             // Determine authoritative source and package metadata.
-            let is_flatpak = forced_source == Some(SoftwareSource::Flatpak)
-                || parsed.flatpak_id.is_some()
-                || exec_basename.as_deref() == Some("flatpak");
-            let is_snap = forced_source == Some(SoftwareSource::Snap)
-                || parsed.snap_instance.is_some()
-                || exec_prog
+            // Check Steam game URIs BEFORE Flatpak/native lookup so launchers like
+            // `flatpak run com.valvesoftware.Steam steam://rungameid/730` or
+            // `steam steam://rungameid/730` never inherit the wrapper package's source or size.
+            let is_flatpak = steam_app_id.is_none()
+                && (forced_source == Some(SoftwareSource::Flatpak)
+                    || parsed.flatpak_id.is_some()
+                    || exec_basename.as_deref() == Some("flatpak"));
+            let is_snap = steam_app_id.is_none()
+                && (forced_source == Some(SoftwareSource::Snap)
+                    || parsed.snap_instance.is_some()
+                    || exec_prog
+                        .as_deref()
+                        .map(|p| p.starts_with("/snap/"))
+                        .unwrap_or(false));
+            let is_appimage = steam_app_id.is_none()
+                && exec_prog
                     .as_deref()
-                    .map(|p| p.starts_with("/snap/"))
+                    .map(|p| p.to_ascii_lowercase().ends_with(".appimage"))
                     .unwrap_or(false);
-            let is_appimage = exec_prog
-                .as_deref()
-                .map(|p| p.to_ascii_lowercase().ends_with(".appimage"))
-                .unwrap_or(false);
 
             let (
                 source,
@@ -1021,7 +1237,26 @@ fn scan_desktop_dirs(app_state: &AppState) -> (SoftwareLibrarySnapshot, LibraryI
                 license,
                 is_essential,
                 shared_runtime_bytes,
-            ) = if is_flatpak {
+            ) = if let Some(app_id) = steam_app_id {
+                let (install_path, size_bytes) =
+                    resolve_steam_game_metadata(&steam_libraries, &app_id);
+                (
+                    SoftwareSource::Steam,
+                    app_id,
+                    String::new(),
+                    None,
+                    install_path,
+                    size_bytes,
+                    file_mtime,
+                    Some("steam".into()),
+                    parsed.comment.clone(),
+                    None,
+                    None,
+                    None,
+                    false,
+                    0,
+                )
+            } else if is_flatpak {
                 let fp_id = parsed
                     .flatpak_id
                     .clone()
@@ -1246,6 +1481,7 @@ fn scan_desktop_dirs(app_state: &AppState) -> (SoftwareLibrarySnapshot, LibraryI
             let can_uninstall = !is_essential
                 && match source {
                     SoftwareSource::Desktop => is_user_override,
+                    SoftwareSource::Steam => false,
                     _ => true,
                 };
 
@@ -1449,7 +1685,7 @@ fn scan_desktop_dirs(app_state: &AppState) -> (SoftwareLibrarySnapshot, LibraryI
         let pkg_ids: Vec<String> = app
             .instances
             .iter()
-            .filter(|i| i.source != SoftwareSource::Appimage)
+            .filter(|i| !matches!(i.source, SoftwareSource::Appimage | SoftwareSource::Steam))
             .map(|i| i.package_id.clone())
             .collect();
         let fp_ids: Vec<String> = app
@@ -2184,6 +2420,191 @@ NoDisplay=true
         ]);
         assert_eq!(apps.len(), 2, "distinct apps in same package must NOT collapse");
         assert_eq!(duplicates_merged, 0);
+    }
+
+    #[test]
+    fn extracts_steam_app_id_from_desktop_exec_variants() {
+        assert_eq!(
+            extract_steam_app_id("steam steam://rungameid/730").as_deref(),
+            Some("730")
+        );
+        assert_eq!(
+            extract_steam_app_id("/usr/bin/steam steam://run/440 %U").as_deref(),
+            Some("440")
+        );
+        assert_eq!(
+            extract_steam_app_id("env PROTON_LOG=1 steam \"steam://rungameid/1091500\"").as_deref(),
+            Some("1091500")
+        );
+        assert_eq!(
+            extract_steam_app_id("flatpak run com.valvesoftware.Steam steam://rungameid/730")
+                .as_deref(),
+            Some("730")
+        );
+        // Non-game Steam URIs and malformed IDs must NOT match.
+        assert_eq!(extract_steam_app_id("/usr/bin/steam %U"), None);
+        assert_eq!(extract_steam_app_id("/usr/bin/steam steam://store"), None);
+        assert_eq!(extract_steam_app_id("/usr/bin/steam steam://open/games"), None);
+        assert_eq!(extract_steam_app_id("steam steam://rungameid/"), None);
+        assert_eq!(extract_steam_app_id("steam steam://rungameid/730abc"), None);
+    }
+
+    #[test]
+    fn parses_steam_libraryfolders_and_appmanifest_from_fixture() {
+        let base = std::env::temp_dir().join(format!(
+            "nexus_steam_fixture_{}_{}",
+            std::process::id(),
+            now_ms()
+        ));
+        let primary_root = base.join("primary_steam");
+        let primary_apps = primary_root.join("steamapps");
+        let secondary_root = base.join("secondary_library");
+        let secondary_apps = secondary_root.join("steamapps");
+        fs::create_dir_all(&primary_apps).expect("create primary steamapps");
+        fs::create_dir_all(&secondary_apps).expect("create secondary steamapps");
+
+        let vdf = format!(
+            r#""libraryfolders"
+{{
+    "0"
+    {{
+        "path"		"{}"
+        "label"		""
+    }}
+    "1"
+    {{
+        "path"		"{}"
+        "label"		"Games SSD"
+    }}
+}}
+"#,
+            primary_root.display(),
+            secondary_root.display()
+        );
+        fs::write(primary_apps.join("libraryfolders.vdf"), &vdf).expect("write vdf");
+
+        let manifest_730 = r#""AppState"
+{
+    "appid"		"730"
+    "name"		"Counter-Strike 2"
+    "installdir"		"Counter-Strike Global Offensive"
+    "sizeondisk"		"41234567890"
+}
+"#;
+        fs::write(secondary_apps.join("appmanifest_730.acf"), manifest_730)
+            .expect("write manifest");
+
+        // Manifest without SizeOnDisk should yield None / 0 rather than a guessed value.
+        let manifest_999 = r#""AppState"
+{
+    "appid"		"999"
+    "installdir"		"Incomplete Game"
+}
+"#;
+        fs::write(primary_apps.join("appmanifest_999.acf"), manifest_999)
+            .expect("write incomplete manifest");
+
+        let libraries = collect_steam_library_paths(&[primary_root.clone()]);
+        assert_eq!(libraries.len(), 2, "must include primary and custom secondary library");
+
+        let (resolved, install_path) =
+            resolve_steam_app_manifest(&libraries, "730").expect("resolve secondary manifest");
+        assert_eq!(resolved.size_on_disk, Some(41_234_567_890));
+        assert_eq!(
+            resolved.install_dir.as_deref(),
+            Some("Counter-Strike Global Offensive")
+        );
+        assert_eq!(
+            install_path,
+            secondary_apps.join("common/Counter-Strike Global Offensive")
+        );
+
+        let (incomplete_path, incomplete_size) = resolve_steam_game_metadata(&libraries, "999");
+        assert!(incomplete_path.is_some());
+        assert_eq!(incomplete_size, 0);
+
+        // Missing manifest returns None / (None, 0) — never falls back to wrapper package size.
+        assert_eq!(resolve_steam_app_manifest(&libraries, "570"), None);
+        assert_eq!(resolve_steam_game_metadata(&libraries, "570"), (None, 0));
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn steam_game_missing_manifest_keeps_steam_source_and_unknown_size() {
+        let base = std::env::temp_dir().join(format!(
+            "nexus_steam_missing_{}_{}",
+            std::process::id(),
+            now_ms()
+        ));
+        let steam_root = base.join("empty_steam");
+        fs::create_dir_all(steam_root.join("steamapps")).expect("create empty steamapps");
+
+        let desktop_content = r#"[Desktop Entry]
+Name=Counter-Strike 2
+Comment=Play this game on Steam
+Exec=steam steam://rungameid/730
+Icon=steam_icon_730
+Terminal=false
+Type=Application
+Categories=Game;
+"#;
+        let parsed = parse_desktop_entry(
+            desktop_content,
+            Path::new("/home/user/.local/share/applications/Counter-Strike 2.desktop"),
+            true,
+        )
+        .expect("parse steam desktop");
+        let app_id = extract_steam_app_id(parsed.exec.as_deref().unwrap()).expect("steam app id");
+        assert_eq!(app_id, "730");
+
+        let libraries = collect_steam_library_paths(&[steam_root]);
+        let (install_path, size_bytes) = resolve_steam_game_metadata(&libraries, &app_id);
+        assert_eq!(install_path, None);
+        assert_eq!(size_bytes, 0);
+
+        let (apps, _, _, _, _, _) = build_deduplicated_apps(vec![DiscoveredAppEntry {
+            name: parsed.name,
+            generic_name: None,
+            summary: parsed.comment,
+            description: None,
+            developer: None,
+            homepage: None,
+            license: None,
+            icon_name: parsed.icon,
+            icon_path: None,
+            categories: map_desktop_categories(&parsed.categories),
+            desktop_id: Some(parsed.desktop_id),
+            exec_raw: parsed.exec,
+            is_essential: false,
+            is_system_component: false,
+            is_user_override: true,
+            shared_runtime_bytes: 0,
+            instance: SoftwareInstallInstance {
+                source: SoftwareSource::Steam,
+                package_id: app_id,
+                version: String::new(),
+                arch: None,
+                install_path,
+                desktop_file_path: Some(parsed.path.to_string_lossy().into_owned()),
+                binary_path: Some("steam".into()),
+                install_size_bytes: size_bytes,
+                user_data_bytes: 0,
+                cache_bytes: 0,
+                installed_at_epoch: None,
+                origin_repo: Some("steam".into()),
+                is_primary: true,
+                can_launch: true,
+                can_uninstall: false,
+            },
+        }]);
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].primary_source, SoftwareSource::Steam);
+        assert_eq!(apps[0].sources, vec![SoftwareSource::Steam]);
+        assert_eq!(apps[0].install_size_bytes, 0);
+        assert_eq!(apps[0].total_footprint_bytes, 0);
+
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

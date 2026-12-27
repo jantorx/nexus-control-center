@@ -58,6 +58,7 @@ const SOURCE_FILTER_ORDER: SoftwareSource[] = [
   "zypper",
   "flatpak",
   "snap",
+  "steam",
   "appimage",
   "aur",
   "localBinary",
@@ -507,7 +508,9 @@ export function SoftwareLibraryView() {
         sortable: true,
         render: (app) => (
           <span className="font-mono text-[12px] text-ink-primary tabular">
-            {formatBytes(app.totalFootprintBytes)}
+            {app.primarySource === "steam" && app.installSizeBytes === 0
+              ? "Unknown"
+              : formatBytes(app.totalFootprintBytes)}
           </span>
         ),
       },
@@ -929,7 +932,11 @@ export function SoftwareLibraryView() {
                   Honest Storage Breakdown
                 </h3>
                 <span className="font-mono text-[12px] font-medium text-ink-primary tabular">
-                  {formatBytes(selectedApp.totalFootprintBytes)}
+                  {selectedApp.primarySource === "steam" &&
+                  (detail?.storageBreakdown?.installBytes ??
+                    selectedApp.installSizeBytes) === 0
+                    ? "Unknown"
+                    : formatBytes(selectedApp.totalFootprintBytes)}
                 </span>
               </div>
 
@@ -944,6 +951,8 @@ export function SoftwareLibraryView() {
                   {(() => {
                     const bd = detail?.storageBreakdown;
                     const installBytes = bd?.installBytes ?? selectedApp.installSizeBytes;
+                    const isUnknownSteamSize =
+                      selectedApp.primarySource === "steam" && installBytes === 0;
                     const configBytes = bd?.configBytes ?? 0;
                     const dataBytes = bd?.dataBytes ?? selectedApp.userDataBytes;
                     const cacheBytes = bd?.cacheBytes ?? selectedApp.cacheBytes;
@@ -957,7 +966,7 @@ export function SoftwareLibraryView() {
                           segments={[
                             {
                               id: "bin",
-                              label: `Binaries: ${formatBytes(installBytes)}`,
+                              label: `Binaries: ${isUnknownSteamSize ? "Unknown" : formatBytes(installBytes)}`,
                               value: installBytes,
                               color: "var(--chart-primary)",
                             },
@@ -979,7 +988,7 @@ export function SoftwareLibraryView() {
                           <div className="flex justify-between py-1.5">
                             <span className="text-ink-secondary">Application Binaries</span>
                             <span className="font-mono text-ink-primary tabular">
-                              {formatBytes(installBytes)}
+                              {isUnknownSteamSize ? "Unknown" : formatBytes(installBytes)}
                             </span>
                           </div>
                           <div className="flex justify-between py-1.5">
