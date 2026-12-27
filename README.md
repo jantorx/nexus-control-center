@@ -180,7 +180,7 @@ sudo pacman -S --needed \
 ### 2. Build, Run & Test
 
 ```bash
-git clone https://github.com/nexuslinux/nexus.git
+git clone https://github.com/jantorx/nexus-control-center.git
 cd nexus-control-center
 
 # Frontend install, typecheck, test, build
