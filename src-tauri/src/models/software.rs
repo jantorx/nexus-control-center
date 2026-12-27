@@ -13,6 +13,7 @@ pub enum SoftwareSource {
     Flatpak,
     Snap,
     Appimage,
+    Steam,
     Desktop,
     Nix,
     LocalBinary,
