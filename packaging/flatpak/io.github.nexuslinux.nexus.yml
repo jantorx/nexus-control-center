@@ -1,0 +1,90 @@
+# Experimental Flatpak manifest for NEXUS — Linux Control Center.
+#
+# IMPORTANT HOST-MANAGEMENT CAVEATS:
+# Flatpak sandboxing intentionally isolates applications from the host OS.
+# Because NEXUS is a Linux Control Center that inspects and manages host
+# resources, running inside a Flatpak sandbox has major limitations compared
+# to native packages (.deb, .rpm, Arch PKGBUILD, AppImage):
+#
+#   1. Host package databases & tools (/var/lib/pacman, /var/lib/dpkg, rpm,
+#      apt, dnf, pacman, pkexec, systemctl, journalctl) are NOT natively
+#      available inside the Flatpak runtime. Full functionality requires
+#      bridging commands through `flatpak-spawn --host` with the broad
+#      `--talk-name=org.freedesktop.Flatpak` portal permission, which weakens
+#      sandbox isolation (and Flathub reviewers generally scrutinize or reject
+#      such broad host escapes outside specialized system tools).
+#   2. Host telemetry (/proc, /sys, /sys/class/hwmon, /sys/class/drm) and
+#      process signaling / renice may be namespaced or restricted depending on
+#      the host kernel and Flatpak runtime configuration.
+#   3. The integrated PTY terminal launches the sandboxed shell unless bridged
+#      via `flatpak-spawn --host`.
+#   4. Polkit policy files (`packaging/polkit/*.policy`) cannot be installed to
+#      the host `/usr/share/polkit-1/actions/` by a Flatpak bundle.
+#
+# RECOMMENDATION:
+# Prefer native packages (.deb, .rpm, Arch/CachyOS PKGBUILD) or the portable
+# AppImage for full, honest Linux Control Center functionality. Treat this
+# manifest as a documented starting point for future host-bridge support.
+
+app-id: io.github.nexuslinux.nexus
+runtime: org.gnome.Platform
+runtime-version: "47"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node20
+command: nexus-control-center
+
+finish-args:
+  # Display & GPU rendering
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+
+  # Network (required only for opt-in AI providers and diagnostics)
+  - --share=network
+
+  # Host read/download inspection for Software Library & Downloaded Installers
+  - --filesystem=home:ro
+  - --filesystem=xdg-download
+
+  # Keyring access for optional AI API key storage
+  - --talk-name=org.freedesktop.secrets
+
+  # NOTE: Host package, systemd, and PTY bridging requires org.freedesktop.Flatpak
+  # (`flatpak-spawn --host`), which is intentionally commented out until an
+  # explicit Flatpak host-adapter backend is implemented and audited.
+  # - --talk-name=org.freedesktop.Flatpak
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node20/bin
+  env:
+    CARGO_HOME: /run/build/nexus-control-center/cargo
+    npm_config_offline: "true"
+
+modules:
+  - name: nexus-control-center
+    buildsystem: simple
+    build-commands:
+      # Offline Flatpak builds require vendored Cargo & npm sources generated
+      # with flatpak-cargo-generator.py and flatpak-node-generator before
+      # submitting to Flathub.
+      - npm ci --offline --no-audit --no-fund
+      - npm run build
+      - cargo build --offline --release --manifest-path src-tauri/Cargo.toml
+      - install -Dm755 src-tauri/target/release/nexus-control-center /app/bin/nexus-control-center
+      - install -Dm644 packaging/linux/io.github.nexuslinux.nexus.desktop /app/share/applications/io.github.nexuslinux.nexus.desktop
+      - install -Dm644 packaging/linux/io.github.nexuslinux.nexus.metainfo.xml /app/share/metainfo/io.github.nexuslinux.nexus.metainfo.xml
+      - install -Dm644 assets/branding/nexus-icon.svg /app/share/icons/hicolor/scalable/apps/io.github.nexuslinux.nexus.svg
+      - install -Dm644 assets/branding/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.nexuslinux.nexus.png
+      - install -Dm644 assets/branding/icons/256x256.png /app/share/icons/hicolor/256x256/apps/io.github.nexuslinux.nexus.png
+      - install -Dm644 assets/branding/icons/512x512.png /app/share/icons/hicolor/512x512/apps/io.github.nexuslinux.nexus.png
+      - install -Dm644 LICENSE /app/share/licenses/io.github.nexuslinux.nexus/LICENSE
+    sources:
+      - type: git
+        url: https://github.com/nexuslinux/nexus.git
+        tag: v0.1.0
+        # Add generated offline vendor manifests before building in Flathub CI:
+        # - cargo-sources.json
+        # - node-sources.json

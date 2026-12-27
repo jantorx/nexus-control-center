@@ -1,0 +1,218 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  frontend:
+    name: Frontend (Typecheck, Test, Build)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit and integration tests
+        run: npm test
+
+      - name: Build production frontend bundle
+        run: npm run build
+
+      - name: Upload built dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist/
+          retention-days: 3
+
+  rust-ubuntu:
+    name: Rust & Metadata (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install WebKitGTK 4.1 & Linux validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            curl \
+            wget \
+            file \
+            pkg-config \
+            libssl-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            patchelf \
+            desktop-file-utils \
+            appstream \
+            libxml2-utils
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install frontend dependencies & build dist for Tauri codegen
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run Rust unit and integration tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets
+
+      - name: Validate Polkit policy XML
+        run: xmllint --noout packaging/polkit/io.github.nexuslinux.nexus.policy
+
+      - name: Validate desktop entry
+        run: desktop-file-validate packaging/linux/io.github.nexuslinux.nexus.desktop
+
+      - name: Validate AppStream metainfo XML
+        run: |
+          xmllint --noout packaging/linux/io.github.nexuslinux.nexus.metainfo.xml
+          appstreamcli validate --no-net packaging/linux/io.github.nexuslinux.nexus.metainfo.xml
+
+  distro-fedora:
+    name: Distro Build Check (Fedora 41)
+    runs-on: ubuntu-24.04
+    container:
+      image: fedora:41
+    steps:
+      - name: Install Fedora system dependencies
+        run: |
+          dnf install -y \
+            gcc \
+            gcc-c++ \
+            make \
+            curl \
+            wget \
+            file \
+            git \
+            pkgconf-pkg-config \
+            openssl-devel \
+            gtk3-devel \
+            webkit2gtk4.1-devel \
+            libsoup3-devel \
+            javascriptcoregtk4.1-devel \
+            librsvg2-devel \
+            patchelf \
+            desktop-file-utils \
+            appstream \
+            libxml2 \
+            nodejs \
+            npm \
+            rust \
+            cargo
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build frontend dist
+        run: |
+          npm ci
+          npm run build
+
+      - name: Check Rust compilation against Fedora libraries
+        run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets
+
+      - name: Validate desktop, AppStream, and Polkit metadata
+        run: |
+          xmllint --noout packaging/polkit/io.github.nexuslinux.nexus.policy
+          desktop-file-validate packaging/linux/io.github.nexuslinux.nexus.desktop
+          appstreamcli validate --no-net packaging/linux/io.github.nexuslinux.nexus.metainfo.xml
+
+  distro-arch:
+    name: Distro Build Check (Arch Linux)
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Install Arch system dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            curl \
+            wget \
+            file \
+            git \
+            pkgconf \
+            openssl \
+            gtk3 \
+            webkit2gtk-4.1 \
+            libsoup3 \
+            librsvg \
+            patchelf \
+            desktop-file-utils \
+            appstream \
+            libxml2 \
+            nodejs \
+            npm \
+            rust
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build frontend dist
+        run: |
+          npm ci
+          npm run build
+
+      - name: Check Rust compilation against Arch libraries
+        run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets
+
+      - name: Validate desktop, AppStream, Polkit, and PKGBUILD metadata
+        run: |
+          xmllint --noout packaging/polkit/io.github.nexuslinux.nexus.policy
+          desktop-file-validate packaging/linux/io.github.nexuslinux.nexus.desktop
+          appstreamcli validate --no-net packaging/linux/io.github.nexuslinux.nexus.metainfo.xml
+          useradd -m builder
+          cp -r packaging/arch /tmp/arch-check
+          chown -R builder:builder /tmp/arch-check
+          su - builder -c 'cd /tmp/arch-check && makepkg --printsrcinfo > /dev/null'

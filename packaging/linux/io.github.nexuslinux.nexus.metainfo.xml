@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.nexuslinux.nexus</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>NEXUS</name>
+  <summary>Unified Linux Control Center for monitoring, software, and administration</summary>
+
+  <description>
+    <p>
+      NEXUS — Linux Control Center is a lightweight desktop control center built with Rust,
+      Tauri 2, React, and TypeScript. It unifies day-to-day Linux visibility and maintenance
+      into one restrained, keyboard-friendly interface with strict least-privilege safeguards.
+    </p>
+    <ul>
+      <li>Live CPU, memory, swap, GPU, storage I/O, network, and thermal telemetry read directly from /proc and /sys</li>
+      <li>Deduplicated Software Library combining desktop entries, native packages, Flatpak, Snap, and AppImages</li>
+      <li>Downloaded installer triage for .deb, .rpm, .AppImage, .flatpak, .flatpakref, and Arch package archives</li>
+      <li>Multi-distro Package Center supporting Pacman, AUR helpers, APT, DNF, Zypper, Flatpak, and Snap</li>
+      <li>Non-double-counted 5-tier storage accounting and explicit safe cache cleanup previews</li>
+      <li>Process manager, systemd unit inspector and journal viewer, network diagnostics, integrated PTY terminal, automation tasks, and optional local-first AI assistant</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.nexuslinux.nexus.desktop</launchable>
+
+  <url type="homepage">https://github.com/nexuslinux/nexus</url>
+  <url type="bugtracker">https://github.com/nexuslinux/nexus/issues</url>
+  <url type="vcs-browser">https://github.com/nexuslinux/nexus</url>
+
+  <developer id="io.github.nexuslinux">
+    <name>Project NEXUS Contributors</name>
+  </developer>
+
+  <provides>
+    <binary>nexus-control-center</binary>
+  </provides>
+
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+    <category>Settings</category>
+  </categories>
+
+  <keywords>
+    <keyword>linux</keyword>
+    <keyword>system monitor</keyword>
+    <keyword>package manager</keyword>
+    <keyword>storage cleanup</keyword>
+    <keyword>systemd</keyword>
+    <keyword>processes</keyword>
+    <keyword>network</keyword>
+    <keyword>terminal</keyword>
+  </keywords>
+
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+
+  <requires>
+    <display_length compare="ge">960</display_length>
+  </requires>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.1.0" date="2026-12-27">
+      <description>
+        <p>Initial public alpha development release of NEXUS — Linux Control Center.</p>
+      </description>
+    </release>
+  </releases>
+</component>

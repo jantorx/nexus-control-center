@@ -30,7 +30,7 @@
   "bundle": {
     "active": true,
     "targets": ["deb", "rpm", "appimage"],
-    "category": "System",
+    "category": "Utility",
     "shortDescription": "NEXUS — Linux Control Center",
     "longDescription": "Unified, lightweight Linux Control Center for live system monitoring, deduplicated software management, multi-distro packages, transparent storage accounting, processes, systemd services, networking, integrated PTY terminal, and automation.",
     "icon": [

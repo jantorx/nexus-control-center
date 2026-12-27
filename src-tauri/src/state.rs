@@ -62,6 +62,7 @@ pub struct CachedPlan {
 }
 
 /// Global application state managed by Tauri across all IPC commands.
+#[derive(Clone)]
 pub struct AppState {
     pub data_dir: PathBuf,
     pub db_path: PathBuf,

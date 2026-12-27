@@ -25,6 +25,12 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(app_state)
+        .setup(|app| {
+            if let Err(err) = crate::core::initialize_app(app.handle()) {
+                tracing::error!("Failed to initialize NEXUS core services: {err}");
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             // Core, Settings, Telemetry Control, Terminal, Automation & AI (23)
             commands::core::get_app_bootstrap,
