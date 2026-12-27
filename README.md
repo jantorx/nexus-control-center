@@ -181,7 +181,7 @@ sudo pacman -S --needed \
 
 ```bash
 git clone https://github.com/nexuslinux/nexus.git
-cd nexus
+cd nexus-control-center
 
 # Frontend install, typecheck, test, build
 npm install
