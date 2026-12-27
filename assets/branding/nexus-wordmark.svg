@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 524 144" width="524" height="144" role="img" aria-labelledby="nexus-wordmark-title">
+  <title id="nexus-wordmark-title">NEXUS — Linux Control Center</title>
+  <style>
+    .wordmark-primary {
+      fill: #0F172A;
+    }
+    .wordmark-primary-stroke {
+      stroke: #0F172A;
+    }
+    .wordmark-sub {
+      fill: #475569;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 3.1px;
+    }
+    .wordmark-accent {
+      fill: #2563EB;
+    }
+    @media (prefers-color-scheme: dark) {
+      .wordmark-primary {
+        fill: #F1F5F9;
+      }
+      .wordmark-primary-stroke {
+        stroke: #F1F5F9;
+      }
+      .wordmark-sub {
+        fill: #94A3B8;
+      }
+      .wordmark-accent {
+        fill: #3B82F6;
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="wmTileBg" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#191E28" />
+      <stop offset="55%" stop-color="#11151C" />
+      <stop offset="100%" stop-color="#0B0E14" />
+    </linearGradient>
+    <radialGradient id="wmTopSheen" cx="256" cy="40" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.14" />
+      <stop offset="60%" stop-color="#3B82F6" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#0B0E14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="wmTileBorder" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3F4A5F" />
+      <stop offset="50%" stop-color="#273040" />
+      <stop offset="100%" stop-color="#1B2230" />
+    </linearGradient>
+    <linearGradient id="wmPillarGrad" x1="256" y1="128" x2="256" y2="384" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="65%" stop-color="#E2E8F0" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+    <linearGradient id="wmBridgeGrad" x1="144" y1="144" x2="368" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="48%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <clipPath id="wmTileClip">
+      <rect x="24" y="24" width="464" height="464" rx="108" ry="108" />
+    </clipPath>
+  </defs>
+
+  <!-- Scaled NEXUS App Mark (112x112 placed at x=16, y=16) -->
+  <g transform="translate(16, 16) scale(0.21875)">
+    <g clip-path="url(#wmTileClip)">
+      <rect x="24" y="24" width="464" height="464" rx="108" ry="108" fill="url(#wmTileBg)" />
+      <rect x="24" y="24" width="464" height="464" rx="108" ry="108" fill="url(#wmTopSheen)" />
+      <rect x="26" y="26" width="460" height="460" rx="106" ry="106" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2" />
+    </g>
+    <rect x="24" y="24" width="464" height="464" rx="108" ry="108" fill="none" stroke="url(#wmTileBorder)" stroke-width="3.5" />
+    <line x1="156" y1="356" x2="356" y2="156" stroke="#253042" stroke-width="18" stroke-linecap="round" />
+    <line x1="156" y1="356" x2="156" y2="156" stroke="url(#wmPillarGrad)" stroke-width="54" stroke-linecap="round" />
+    <line x1="356" y1="356" x2="356" y2="156" stroke="url(#wmPillarGrad)" stroke-width="54" stroke-linecap="round" />
+    <circle cx="156" cy="356" r="8" fill="#1E293B" fill-opacity="0.55" />
+    <circle cx="356" cy="156" r="8" fill="#1E293B" fill-opacity="0.55" />
+    <line x1="156" y1="156" x2="356" y2="356" stroke="#080B10" stroke-opacity="0.45" stroke-width="62" stroke-linecap="round" />
+    <line x1="156" y1="156" x2="356" y2="356" stroke="url(#wmBridgeGrad)" stroke-width="54" stroke-linecap="round" />
+    <circle cx="156" cy="156" r="10.5" fill="#0F131B" />
+    <circle cx="356" cy="356" r="10.5" fill="#0F131B" />
+  </g>
+
+  <!-- Custom Geometric Vector Wordmark: N E X U S (cap height y=32..86) -->
+  <g aria-label="NEXUS">
+    <!-- N -->
+    <path class="wordmark-primary" d="M 156 32 H 167 L 196 71 V 32 H 206 V 86 H 195 L 166 47 V 86 H 156 Z" />
+
+    <!-- E -->
+    <path class="wordmark-primary" d="M 232 32 H 275 V 41 H 242 V 54.5 H 270 V 63.5 H 242 V 77 H 275 V 86 H 232 Z" />
+
+    <!-- X -->
+    <path class="wordmark-primary" d="M 298 32 H 310 L 348 86 H 336 Z" />
+    <path class="wordmark-primary" d="M 336 32 H 348 L 310 86 H 298 Z" />
+
+    <!-- U -->
+    <path class="wordmark-primary" d="M 372 32 H 382 V 62 A 14 14 0 0 0 410 62 V 32 H 420 V 62 A 24 24 0 0 1 372 62 Z" />
+
+    <!-- S -->
+    <path class="wordmark-primary-stroke" fill="none" stroke-width="9.5" stroke-linecap="butt" stroke-linejoin="round"
+      d="M 488 44.5 C 485.8 38.4 478.2 36.4 469.5 36.4 C 458.8 36.4 451.2 40.6 451.2 47.2 C 451.2 53.8 458.4 56.2 470.2 58.3 C 482.2 60.4 489.6 63.5 489.6 70.8 C 489.6 78.2 481.2 81.6 469.2 81.6 C 458.6 81.6 451.2 78.4 448.6 72.2" />
+  </g>
+
+  <!-- Architectural Accent Bar + Descriptor -->
+  <rect class="wordmark-accent" x="156" y="105" width="22" height="3.5" rx="1.75" />
+  <text class="wordmark-sub" x="188" y="111.5">LINUX CONTROL CENTER</text>
+</svg>
