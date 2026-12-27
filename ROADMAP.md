@@ -1,6 +1,6 @@
 # NEXUS — Engineering Roadmap
 
-This 10-phase roadmap guides Project NEXUS from initial architecture through a verified, packaged, release-ready Linux desktop control center (`v0.1.0`).
+This 10-phase roadmap guides Project NEXUS from initial architecture through a verified, packaged, release-ready Linux desktop control center (`v0.1.0`). **Status: All 10 phases complete for `v0.1.0` (see `PROJECT_STATUS.md` for verified metrics and honest post-v0.1.0 follow-ups).**
 
 ---
 

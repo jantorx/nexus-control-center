@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=NEXUS
+GenericName=Linux Control Center
+Comment=Lightweight control center for monitoring, software, packages, storage, processes, services, and networking
+Exec=nexus-control-center
+Icon=io.github.nexuslinux.nexus
+Terminal=false
+Categories=System;Monitor;PackageManager;
+Keywords=system;monitor;packages;software;storage;cleanup;processes;systemd;services;network;terminal;control center;
+StartupNotify=true
+StartupWMClass=nexus-control-center
+X-GNOME-UsesNotifications=true

@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and upload workflow artifacts without publishing a GitHub Release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-linux-packages:
+    name: Build Linux Packages (.deb, .rpm, .AppImage)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tauri 2 & Linux bundling dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            curl \
+            wget \
+            file \
+            pkg-config \
+            libssl-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            patchelf \
+            rpm \
+            desktop-file-utils \
+            appstream \
+            libxml2-utils
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Verify tag matches package version (on tag pushes)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TAURI_VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          CARGO_VERSION="$(grep -m1 '^version = ' src-tauri/Cargo.toml | cut -d'"' -f2)"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          echo "Tag: ${TAG_VERSION} | tauri.conf.json: ${TAURI_VERSION} | Cargo.toml: ${CARGO_VERSION} | package.json: ${PKG_VERSION}"
+          test "${TAG_VERSION}" = "${TAURI_VERSION}"
+          test "${TAG_VERSION}" = "${CARGO_VERSION}"
+          test "${TAG_VERSION}" = "${PKG_VERSION}"
+
+      - name: Validate packaging metadata before build
+        run: |
+          xmllint --noout packaging/polkit/io.github.nexuslinux.nexus.policy
+          desktop-file-validate packaging/linux/io.github.nexuslinux.nexus.desktop
+          appstreamcli validate --no-net packaging/linux/io.github.nexuslinux.nexus.metainfo.xml
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run test suite before packaging
+        run: |
+          npm test
+          npm run build
+          cargo test --manifest-path src-tauri/Cargo.toml --all-targets
+
+      - name: Build Tauri bundles (.deb, .rpm, .AppImage)
+        env:
+          # Avoid failing AppImage bundling in headless CI when fuse2 is not running.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npx tauri build --bundles deb,rpm,appimage
+
+      - name: Collect release artifacts and generate SHA256SUMS
+        run: |
+          mkdir -p dist-release
+          cp src-tauri/target/release/bundle/deb/*.deb dist-release/
+          cp src-tauri/target/release/bundle/rpm/*.rpm dist-release/
+          cp src-tauri/target/release/bundle/appimage/*.AppImage dist-release/
+          cp packaging/polkit/io.github.nexuslinux.nexus.policy dist-release/
+          cp packaging/linux/io.github.nexuslinux.nexus.desktop dist-release/
+          cp packaging/linux/io.github.nexuslinux.nexus.metainfo.xml dist-release/
+          cd dist-release
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload workflow release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-linux-release-artifacts
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false)
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-release/*
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}

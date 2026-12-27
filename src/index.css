@@ -1,51 +1,8 @@
+@import "./design-system/tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-:root,
-[data-theme="dark"] {
-  --nexus-canvas: #0f1115;
-  --nexus-sidebar: #13161c;
-  --nexus-surface: #181c24;
-  --nexus-elevated: #1f2430;
-  --nexus-popover: #242a38;
-  --nexus-border: #2a303d;
-  --nexus-border-subtle: #1f2430;
-  --nexus-border-strong: #394152;
-  --nexus-text-primary: #eef1f6;
-  --nexus-text-secondary: #a2adbf;
-  --nexus-text-muted: #6c778b;
-  --nexus-accent: #3b82f6;
-  --nexus-accent-hover: #2563eb;
-  --nexus-accent-muted: rgba(59, 130, 246, 0.16);
-  --nexus-accent-fg: #ffffff;
-  --nexus-success: #22c55e;
-  --nexus-warning: #f59e0b;
-  --nexus-danger: #ef4444;
-  --nexus-info: #38bdf8;
-}
-
-[data-theme="light"] {
-  --nexus-canvas: #f7f8fa;
-  --nexus-sidebar: #f0f2f5;
-  --nexus-surface: #ffffff;
-  --nexus-elevated: #f3f5f8;
-  --nexus-popover: #ffffff;
-  --nexus-border: #e2e6ee;
-  --nexus-border-subtle: #edf0f5;
-  --nexus-border-strong: #cbd3e0;
-  --nexus-text-primary: #141923;
-  --nexus-text-secondary: #4c576b;
-  --nexus-text-muted: #768298;
-  --nexus-accent: #2563eb;
-  --nexus-accent-hover: #1d4ed8;
-  --nexus-accent-muted: rgba(37, 99, 235, 0.12);
-  --nexus-accent-fg: #ffffff;
-  --nexus-success: #16a34a;
-  --nexus-warning: #d97706;
-  --nexus-danger: #dc2626;
-  --nexus-info: #0284c7;
-}
 
 * {
   box-sizing: border-box;
@@ -57,10 +14,18 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--nexus-canvas);
-  color: var(--nexus-text-primary);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+/* Keep native desktop feel without accidental selection on chrome */
+button,
+[role="tab"],
+[role="menuitem"] {
+  user-select: none;
 }

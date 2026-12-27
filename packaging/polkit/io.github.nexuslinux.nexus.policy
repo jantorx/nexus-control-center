@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "https://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  SPDX-License-Identifier: MIT
+  Project NEXUS — Linux Control Center (io.github.nexuslinux.nexus)
+
+  Least-privilege Polkit policy definition for NEXUS administrative actions.
+
+  Design invariants:
+  1. The NEXUS desktop GUI (`nexus-control-center`) NEVER runs as root and
+     NEVER requests `org.freedesktop.policykit.exec.allow_gui=true`.
+  2. Remote/inactive sessions are denied (`allow_any=no`, `allow_inactive=no`).
+  3. All privileged operations require explicit administrator authentication
+     via the host desktop's native Polkit agent (`auth_admin` or
+     `auth_admin_keep` for short-lived systemd service management).
+  4. This policy intentionally avoids attaching `exec.path` annotations to
+     distro-owned binaries such as `/usr/bin/systemctl` or `/usr/bin/pacman`
+     so it never collides with distribution Polkit action definitions, while
+     giving system administrators and distributions canonical
+     `io.github.nexuslinux.nexus.*` action IDs for Polkit `.rules` governance.
+-->
+<policyconfig>
+  <vendor>Project NEXUS</vendor>
+  <vendor_url>https://github.com/nexuslinux/nexus</vendor_url>
+  <icon_name>io.github.nexuslinux.nexus</icon_name>
+
+  <action id="io.github.nexuslinux.nexus.manage-packages">
+    <description>Manage system packages and local package installers</description>
+    <message>Authentication is required by NEXUS to install, upgrade, or remove system packages.</message>
+    <icon_name>io.github.nexuslinux.nexus</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.github.nexuslinux.nexus.manage-services">
+    <description>Control system-wide systemd service units</description>
+    <message>Authentication is required by NEXUS to start, stop, restart, enable, or disable system services.</message>
+    <icon_name>io.github.nexuslinux.nexus</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.github.nexuslinux.nexus.clean-system-caches">
+    <description>Clean system package caches and rotated system logs</description>
+    <message>Authentication is required by NEXUS to prune system package caches or journald logs.</message>
+    <icon_name>io.github.nexuslinux.nexus</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.github.nexuslinux.nexus.manage-processes">
+    <description>Adjust priority or signal privileged system processes</description>
+    <message>Authentication is required by NEXUS to modify the priority of a privileged process.</message>
+    <icon_name>io.github.nexuslinux.nexus</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>
